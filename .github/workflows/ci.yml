@@ -30,3 +30,34 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t devops-cicd-lab:ci .
+
+  publish-image:
+    name: Publish image to GHCR
+    needs: test-and-build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        env:
+          IMAGE_NAME: ghcr.io/mehdiamenic/devops-cicd-lab
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --tag "$IMAGE_NAME:latest" \
+            --tag "$IMAGE_NAME:$IMAGE_TAG" \
+            .
+          docker push "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
